@@ -127,7 +127,7 @@
                         <div class="mt-auto pt-4">
                             <div class="border-top border-dark pt-1 mt-4">
                                 <p class="mb-0 small">Name : ____________________</p>
-                                <p class="mb-0 small">Date : {{ date('d-m-Y', strtotime($outbound->outbound_date)) }}</p>
+                                <p class="mb-0 small">Date : __________________</p>
                                 <p class="mb-0 small">Time : ________</p>
                             </div>
                         </div>
