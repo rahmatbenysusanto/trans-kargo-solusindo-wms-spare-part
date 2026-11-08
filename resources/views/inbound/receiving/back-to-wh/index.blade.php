@@ -130,6 +130,7 @@
                                 <th>Serial Number</th>
                                 <th>Part Name</th>
                                 <th>Brand</th>
+                                <th>Client</th>
                                 <th>WH Asset#</th>
                                 <th>Lokasi Lama</th>
                                 <th>Status</th>
@@ -148,6 +149,77 @@
                 <div class="d-flex align-items-center mb-3">
                     <span class="badge bg-primary rounded-circle p-2 me-2" style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;">3</span>
                     <h5 class="mb-0">Proses Return</h5>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Client</label>
+                        <select class="form-select form-select-sm" id="returnClient" onchange="onClientChange()">
+                            <option value="">-- Auto dari SN / Pilih --</option>
+                            @foreach ($client ?? [] as $c)
+                                <option value="{{ $c->id }}" data-address="{{ $c->address }}">{{ $c->name }}</option>
+                            @endforeach
+                        </select>
+                        <div id="clientMismatchWarning" class="text-danger small mt-1" style="display:none;">
+                            <i class="ti tabler-alert-triangle me-1"></i> SN berasal dari client berbeda!
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Client Contact</label>
+                        <input type="text" class="form-control form-control-sm" id="returnContact" placeholder="Attn ...">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Received Date</label>
+                        <input type="date" class="form-control form-control-sm" id="returnDate" value="{{ date('Y-m-d') }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">NTT Requestor</label>
+                        <input type="text" class="form-control form-control-sm" id="returnRequestor" placeholder="Name / Dept">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">Request Date</label>
+                        <input type="date" class="form-control form-control-sm" id="returnRequestDate" value="{{ date('Y-m-d') }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">RMA#</label>
+                        <input type="text" class="form-control form-control-sm" id="returnRma" placeholder="RMA#">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">ITSM#</label>
+                        <input type="text" class="form-control form-control-sm" id="returnItsm" placeholder="ITSM#">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">SAP PO#</label>
+                        <input type="text" class="form-control form-control-sm" id="returnSapPo" placeholder="SAP PO#">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">NTT DN#</label>
+                        <input type="text" class="form-control form-control-sm" id="returnNttDn" placeholder="NTT DN#">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">TKS DN#</label>
+                        <input type="text" class="form-control form-control-sm" id="returnTksDn" placeholder="Auto-generate">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">TKS Invoice#</label>
+                        <input type="text" class="form-control form-control-sm" id="returnTksInv" placeholder="TKS Invoice#">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">Received By</label>
+                        <input type="text" class="form-control form-control-sm" id="returnReceivedBy" value="{{ Auth::user()->name }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">Vendor / Supplier</label>
+                        <input type="text" class="form-control form-control-sm" id="returnVendor" value="Internal">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-bold">Return / Pickup Address</label>
+                        <textarea class="form-control form-control-sm" id="returnAddress" rows="2" placeholder="Alamat lengkap ..."></textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-bold">Remarks</label>
+                        <textarea class="form-control form-control-sm" id="returnRemarks" rows="2" placeholder="Catatan untuk dokumen / print ..."></textarea>
+                    </div>
                 </div>
 
                 <div class="row g-3 align-items-end">
@@ -345,6 +417,34 @@
         if (validCount > 0) {
             document.getElementById('processableCount').textContent = validCount + ' item siap diproses';
             document.getElementById('actionPanel').style.display = 'block';
+
+            // Auto-detect client & address from validated items
+            const validWithClient = validatedItems.filter(i => i.found && i.data && i.data.client_id);
+            if (validWithClient.length > 0) {
+                const firstClient = validWithClient[0].data;
+                const clientSelect = document.getElementById('returnClient');
+                if (clientSelect) {
+                    clientSelect.value = firstClient.client_id;
+                }
+                const addrInput = document.getElementById('returnAddress');
+                if (addrInput && !addrInput.value) {
+                    addrInput.value = firstClient.client_address || '';
+                }
+                const uniqueClients = [...new Set(validWithClient.map(i => i.data.client_id))];
+                const warnEl = document.getElementById('clientMismatchWarning');
+                if (warnEl) {
+                    warnEl.style.display = uniqueClients.length > 1 ? 'block' : 'none';
+                }
+            }
+        }
+    }
+
+    function onClientChange() {
+        const sel = document.getElementById('returnClient');
+        const opt = sel.options[sel.selectedIndex];
+        const addr = opt ? (opt.getAttribute('data-address') || '') : '';
+        if (addr) {
+            document.getElementById('returnAddress').value = addr;
         }
     }
 
@@ -363,6 +463,7 @@
                         <td class="fw-bold">${d.serial_number}</td>
                         <td>${d.part_name || '-'}</td>
                         <td>${d.brand || '-'}</td>
+                        <td>${d.client || '-'}</td>
                         <td>${d.unique_id || '-'}</td>
                         <td>${d.old_location || '-'}</td>
                         <td><span class="badge bg-success status-badge-result">Ready</span></td>
@@ -373,7 +474,7 @@
                     <tr class="result-row-error">
                         <td>${idx}</td>
                         <td class="fw-bold text-danger">${item.sn}</td>
-                        <td colspan="4" class="text-muted">${item.message || 'Tidak ditemukan'}</td>
+                        <td colspan="5" class="text-muted">${item.message || 'Tidak ditemukan'}</td>
                         <td><span class="badge bg-${isInStock ? 'warning' : 'danger'} status-badge-result">${isInStock ? 'In Stock' : 'Error'}</span></td>
                     </tr>`;
             }
@@ -458,7 +559,22 @@
                     batch: true,
                     serial_numbers: validatedItems.filter(i => i.found).map(i => i.sn),
                     return_type: batchType,
-                    condition: condition || ''
+                    condition: condition || '',
+                    client_id: document.getElementById('returnClient').value || null,
+                    client_contact: document.getElementById('returnContact').value || null,
+                    pickup_address: document.getElementById('returnAddress').value || null,
+                    ntt_requestor: document.getElementById('returnRequestor').value || null,
+                    request_date: document.getElementById('returnRequestDate').value || null,
+                    rma_number: document.getElementById('returnRma').value || null,
+                    itsm_number: document.getElementById('returnItsm').value || null,
+                    sap_po_number: document.getElementById('returnSapPo').value || null,
+                    ntt_dn_number: document.getElementById('returnNttDn').value || null,
+                    tks_dn_number: document.getElementById('returnTksDn').value || null,
+                    tks_invoice_number: document.getElementById('returnTksInv').value || null,
+                    vendor: document.getElementById('returnVendor').value || null,
+                    received_date: document.getElementById('returnDate').value || null,
+                    received_by: document.getElementById('returnReceivedBy').value || null,
+                    remarks: document.getElementById('returnRemarks').value || null
                 })
             });
 
@@ -516,7 +632,7 @@
 
         document.getElementById('finalSuccess').textContent = successCount;
         document.getElementById('finalFailed').textContent = failedCount;
-        document.getElementById('finalRef').textContent = results.length > 0 ? firstInbound + '...' : '-';
+        document.getElementById('finalRef').textContent = results.length > 0 ? firstInbound : '-';
         document.getElementById('finalTableBody').innerHTML = tbodyHtml;
     }
 
@@ -529,6 +645,20 @@
         document.getElementById('snCountBadge').style.display = 'none';
         document.getElementById('batchCondition').value = '';
         document.getElementById('batchType').value = 'in';
+
+        document.getElementById('returnClient').value = '';
+        document.getElementById('returnContact').value = '';
+        document.getElementById('returnAddress').value = '';
+        document.getElementById('returnRequestor').value = '';
+        document.getElementById('returnRma').value = '';
+        document.getElementById('returnItsm').value = '';
+        document.getElementById('returnSapPo').value = '';
+        document.getElementById('returnNttDn').value = '';
+        document.getElementById('returnTksDn').value = '';
+        document.getElementById('returnTksInv').value = '';
+        document.getElementById('returnRemarks').value = '';
+        const warn = document.getElementById('clientMismatchWarning');
+        if (warn) warn.style.display = 'none';
 
         document.querySelectorAll('.option-badge').forEach(b => b.classList.remove('selected'));
         document.querySelector('.option-badge[data-value="in"]').classList.add('selected');

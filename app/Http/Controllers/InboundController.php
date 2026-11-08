@@ -881,7 +881,8 @@ class InboundController extends Controller
     public function quickReturn(): View
     {
         $title = 'Back to WH';
-        return view('inbound.receiving.back-to-wh.index', compact('title'));
+        $client = Client::all();
+        return view('inbound.receiving.back-to-wh.index', compact('title', 'client'));
     }
 
     /**
@@ -893,10 +894,25 @@ class InboundController extends Controller
 
         if ($isBatch) {
             $request->validate([
-                'serial_numbers' => 'required|array|min:1|max:100',
-                'serial_numbers.*' => 'required|string',
-                'return_type' => 'required|in:in,available',
-                'condition' => 'nullable|string',
+                'serial_numbers'     => 'required|array|min:1|max:100',
+                'serial_numbers.*'   => 'required|string',
+                'return_type'        => 'required|in:in,available',
+                'condition'          => 'nullable|string',
+                'client_id'          => 'nullable',
+                'client_contact'     => 'nullable|string',
+                'pickup_address'     => 'nullable|string',
+                'ntt_requestor'      => 'nullable|string',
+                'request_date'       => 'nullable|string',
+                'rma_number'         => 'nullable|string',
+                'itsm_number'        => 'nullable|string',
+                'sap_po_number'      => 'nullable|string',
+                'ntt_dn_number'      => 'nullable|string',
+                'tks_dn_number'      => 'nullable|string',
+                'tks_invoice_number' => 'nullable|string',
+                'vendor'             => 'nullable|string',
+                'received_date'      => 'nullable|string',
+                'received_by'        => 'nullable|string',
+                'remarks'            => 'nullable|string',
             ]);
             return $this->processBatchReturn($request);
         }
@@ -943,9 +959,40 @@ class InboundController extends Controller
         try {
             DB::beginTransaction();
 
+            // Resolve client once: header is shared, so a batch must be one client.
+            $inventories = Inventory::whereIn('serial_number', $serialNumbers)->get()->keyBy('serial_number');
+            $clientIds = $inventories->pluck('client_id')->unique();
+
+            if ($clientIds->count() > 1) {
+                throw new \RuntimeException('Batch berisi client berbeda. Pisahkan return per client.');
+            }
+
+            $inbound = Inbound::create([
+                'category'           => 'Spare Return',
+                'request_type'       => 'Return',
+                'client_id'          => $clientIds->first(),
+                'client_contact'     => $request->post('client_contact'),
+                'pickup_address'     => $request->post('pickup_address'),
+                'ntt_requestor'      => $request->post('ntt_requestor'),
+                'request_date'       => $request->post('request_date'),
+                'rma_number'         => $request->post('rma_number'),
+                'itsm_number'        => $request->post('itsm_number'),
+                'sap_po_number'      => $request->post('sap_po_number'),
+                'ntt_dn_number'      => $request->post('ntt_dn_number'),
+                'tks_dn_number'      => $request->post('tks_dn_number') ?: self::generateTksDnNumber(),
+                'tks_invoice_number' => $request->post('tks_invoice_number'),
+                'number'             => self::generateInboundNumber(),
+                'vendor'             => $request->post('vendor') ?: 'Internal',
+                'qty'                => count($serialNumbers),
+                'received_date'      => $request->post('received_date') ?: now()->toDateString(),
+                'received_by'        => $request->post('received_by') ?: Auth::user()->name,
+                'remarks'            => $request->post('remarks') ?: 'Quick Return - Back to WH',
+                'status'             => ($returnType === 'available') ? 'close' : 'process qc',
+            ]);
+
             foreach ($serialNumbers as $sn) {
                 try {
-                    $result = $this->processSingleReturn($sn, $returnType, $newCondition);
+                    $result = $this->processSingleReturn($sn, $returnType, $newCondition, $inbound);
                     $results[] = [
                         'success'         => true,
                         'serial_number'   => $sn,
@@ -970,6 +1017,9 @@ class InboundController extends Controller
 
             DB::commit();
 
+            // Header qty reflects items that actually moved
+            $inbound->update(['qty' => collect($results)->where('success', true)->count()]);
+
             return response()->json([
                 'status'  => true,
                 'results' => $results,
@@ -986,7 +1036,7 @@ class InboundController extends Controller
      *
      * @throws \Throwable
      */
-    private function processSingleReturn(string $serialNumber, string $returnType, ?string $newCondition = null): array
+    private function processSingleReturn(string $serialNumber, string $returnType, ?string $newCondition = null, ?Inbound $inbound = null): array
     {
         $user = Auth::user();
 
@@ -1002,20 +1052,22 @@ class InboundController extends Controller
             throw new \RuntimeException('SN ' . $serialNumber . ' masih IN STOCK (qty=' . $inventory->qty . '). Tidak perlu di-return.');
         }
 
-        // Auto-create Inbound record (one per item for individual tracking)
-        $inbound = Inbound::create([
-            'category'      => 'Spare Return',
-            'request_type'  => 'Return',
-            'client_id'     => $inventory->client_id,
-            'number'        => self::generateInboundNumber(),
-            'tks_dn_number' => self::generateTksDnNumber(),
-            'vendor'        => 'Internal',
-            'qty'           => 1,
-            'received_date' => now()->toDateString(),
-            'received_by'   => $user->name,
-            'remarks'       => 'Quick Return - Back to WH (SN: ' . $serialNumber . ')',
-            'status'        => ($returnType === 'available') ? 'close' : 'process qc',
-        ]);
+        // Standalone mode: create its own Inbound header
+        if (!$inbound) {
+            $inbound = Inbound::create([
+                'category'      => 'Spare Return',
+                'request_type'  => 'Return',
+                'client_id'     => $inventory->client_id,
+                'number'        => self::generateInboundNumber(),
+                'tks_dn_number' => self::generateTksDnNumber(),
+                'vendor'        => 'Internal',
+                'qty'           => 1,
+                'received_date' => now()->toDateString(),
+                'received_by'   => $user->name,
+                'remarks'       => 'Quick Return - Back to WH (SN: ' . $serialNumber . ')',
+                'status'        => ($returnType === 'available') ? 'close' : 'process qc',
+            ]);
+        }
 
         // Determine storage and condition
         $existingStorageId = $inventory->storage_level_id;
@@ -1159,7 +1211,9 @@ class InboundController extends Controller
                 'part_description'  => $inventory->part_description,
                 'brand'             => $inventory->brand->name ?? '-',
                 'product_group'     => $inventory->productGroup->name ?? '-',
+                'client_id'         => $inventory->client_id,
                 'client'            => $inventory->client->name ?? '-',
+                'client_address'    => $inventory->client->address ?? '',
                 'condition'         => $inventory->condition,
                 'old_location'      => $location,
             ]

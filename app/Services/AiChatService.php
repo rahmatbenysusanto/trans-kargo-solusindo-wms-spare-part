@@ -31,9 +31,9 @@ class AiChatService
 
     public function __construct()
     {
-        $this->apiKey  = config('services.deepseek.api_key');
-        $this->baseUrl = config('services.deepseek.base_url', 'https://api.deepseek.com');
-        $this->model   = config('services.deepseek.model', 'deepseek-v4-flash');
+        $this->apiKey  = config('services.ai.api_key');
+        $this->baseUrl = rtrim(config('services.ai.base_url', 'https://ai.nabungmas.my.id/v1'), '/');
+        $this->model   = config('services.ai.model', 'TransKargo');
     }
 
     /**
@@ -110,29 +110,30 @@ class AiChatService
         $result = null;
 
         try {
-            $response = Http::timeout(15)
+            $response = Http::timeout(60)
                 ->withHeaders([
                     'Authorization' => 'Bearer ' . $this->apiKey,
                     'Content-Type'  => 'application/json',
                 ])
-                ->post($this->baseUrl . '/v1/chat/completions', [
+                ->post($this->baseUrl . '/chat/completions', [
                     'model'       => $this->model,
                     'messages'    => $messages,
                     'temperature' => 0.1,
-                    'max_tokens'  => 300,
+                    'max_tokens'  => 1500,
+                    'stream'      => false,
                 ]);
 
             if ($response->successful()) {
-                $content = $response->json('choices.0.message.content');
+                $content = (string) ($response->json('choices.0.message.content') ?? '');
                 $result = $this->parseJsonResponse($content);
             } else {
-                Log::error('DeepSeek intent classification failed', [
+                Log::error('AI intent classification failed', [
                     'status' => $response->status(),
                     'body'   => $response->body(),
                 ]);
             }
         } catch (\Exception $e) {
-            Log::error('DeepSeek API error: ' . $e->getMessage());
+            Log::error('AI API error: ' . $e->getMessage());
         }
 
         // Fallback: if classification returned general_chat, check if this is a follow-up
@@ -759,27 +760,28 @@ class AiChatService
         $systemPrompt = $this->getGeneralChatPrompt();
 
         try {
-            $response = Http::timeout(15)
+            $response = Http::timeout(60)
                 ->withHeaders([
                     'Authorization' => 'Bearer ' . $this->apiKey,
                     'Content-Type'  => 'application/json',
                 ])
-                ->post($this->baseUrl . '/v1/chat/completions', [
+                ->post($this->baseUrl . '/chat/completions', [
                     'model'       => $this->model,
                     'messages'    => [
                         ['role' => 'system', 'content' => $systemPrompt],
                         ['role' => 'user', 'content' => $userMessage],
                     ],
                     'temperature' => 0.7,
-                    'max_tokens'  => 500,
+                    'max_tokens'  => 1500,
+                    'stream'      => false,
                 ]);
 
             if ($response->successful()) {
                 return $response->json('choices.0.message.content')
-                    ?? 'Maaf, saya tidak bisa menjawab pertanyaan itu saat ini.';
+                    ?: 'Maaf, saya tidak bisa menjawab pertanyaan itu saat ini.';
             }
         } catch (\Exception $e) {
-            Log::error('DeepSeek general chat error: ' . $e->getMessage());
+            Log::error('AI general chat error: ' . $e->getMessage());
         }
 
         return 'Maaf, terjadi kesalahan saat menghubungi AI. Silakan coba lagi nanti.';
@@ -810,27 +812,28 @@ class AiChatService
         }
 
         try {
-            $response = Http::timeout(15)
+            $response = Http::timeout(60)
                 ->withHeaders([
                     'Authorization' => 'Bearer ' . $this->apiKey,
                     'Content-Type'  => 'application/json',
                 ])
-                ->post($this->baseUrl . '/v1/chat/completions', [
+                ->post($this->baseUrl . '/chat/completions', [
                     'model'       => $this->model,
                     'messages'    => [
                         ['role' => 'system', 'content' => $systemPrompt],
                         ['role' => 'user', 'content' => "Pertanyaan user: \"{$userMessage}\"\n\nData hasil query:\n{$dataContext}\n\nTolong jawab pertanyaan user berdasarkan data di atas dalam Bahasa Indonesia yang natural dan mudah dipahami. TAMPILKAN SEMUA data yang tersedia — inbound, outbound, inventory, dan history. Jika ada bagian yang kosong/tidak ditemukan, sebutkan dengan jelas (misal: 'Data outbound tidak ditemukan untuk SN ini')."],
                     ],
                     'temperature' => 0.5,
-                    'max_tokens'  => 900,
+                    'max_tokens'  => 2000,
+                    'stream'      => false,
                 ]);
 
             if ($response->successful()) {
                 return $response->json('choices.0.message.content')
-                    ?? 'Maaf, saya tidak bisa memproses data ini.';
+                    ?: 'Maaf, saya tidak bisa memproses data ini.';
             }
         } catch (\Exception $e) {
-            Log::error('DeepSeek data formatting error: ' . $e->getMessage());
+            Log::error('AI data formatting error: ' . $e->getMessage());
         }
 
         // Fallback: format data as simple text
@@ -922,12 +925,15 @@ Intent yang tersedia:
 1. stock_check - Cek stok spare part. Params: part_name, part_number, brand
 2. aging_check - Cek produk yang lama tidak bergerak (aging). Params: days (default 90), client_name
 3. serial_number_lookup - Cari serial number. Params: serial_number
+   Contoh: "SN ACW302209KB sudah keluar belum?", "cek apakah SN X pernah outbound", "lacak serial number X", "SN X ada di mana?"
 4. location_status - Cek status lokasi penyimpanan (zone/rak/bin). Params: zone, rak, bin
 5. inbound_status - Cek status inbound/PO. Params: inbound_number, reff_number, po_number
 6. outbound_summary - Ringkasan outbound. Params: client_name, month, year
 7. inventory_summary - Ringkasan inventori. Params: condition
 8. product_history - Riwayat pergerakan spare part. Params: part_name, serial_number
-9. general_chat - Pertanyaan umum/FAQ/sapaan. Params: []
+9. general_chat - HANYA untuk sapaan, FAQ, atau cara pakai aplikasi. Params: []
+
+PENTING: Pertanyaan yang menyebut kode/nomor spesifik (SN, box/PA, PO, material) atau menanyakan keberadaan/status/riwayat data HARUS masuk intent data di atas, BUKAN general_chat.
 
 PENTING — ATURAN FOLLOW-UP / KONTEKS:
 - Kamu akan menerima riwayat percakapan sebelumnya. GUNAKAN riwayat tersebut untuk memahami konteks.
@@ -946,7 +952,7 @@ PROMPT;
     {
         return <<<PROMPT
 Kamu adalah AI Assistant untuk Warehouse Management System Trans Kargo Solusindo (WMS Spare Room).
-Nama kamu: "TKS AI Assistant".
+Nama kamu: "TransKargo AI Assistant".
 Kamu membantu user dengan pertanyaan seputar gudang spare part, inventori, dan penggunaan aplikasi WMS.
 
 Konteks sistem:
@@ -958,7 +964,7 @@ Konteks sistem:
 
 Batasan:
 - Jawab dalam Bahasa Indonesia yang ramah dan profesional
-- Jika user bertanya data spesifik (stok, SN, lokasi, PO), arahkan untuk bertanya dengan detail
+- Sistem SUDAH punya akses database. JANGAN menyuruh user mengecek sendiri ke modul aplikasi, dan jangan mengarang data.
 - Jangan mengarang data — cukup bilang "saya perlu mencarikan datanya dulu" jika tidak yakin
 - Jawaban singkat dan to the point, maksimal 2-3 paragraf
 
