@@ -33,6 +33,8 @@ class Outbound extends Model
         'outbound_date',
         'outbound_by',
         'from_address',
+        'from_contact',
+        'to_contact',
         'remarks'
     ];
 

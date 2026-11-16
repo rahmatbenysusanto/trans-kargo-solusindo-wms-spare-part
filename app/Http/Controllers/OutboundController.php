@@ -568,11 +568,68 @@ class OutboundController extends Controller
         return view('outbound.relokasi.show', compact('title', 'outbound', 'histories'));
     }
 
+    public function editRelokasi($id): View
+    {
+        $outbound = Outbound::with(['details', 'client'])
+            ->where('category', 'Relokasi')
+            ->findOrFail($id);
+
+        if ($outbound->status === 'cancel') {
+            return redirect()->route('outbound.relokasi.show', $id)
+                ->with('error', 'Relokasi yang sudah dibatalkan tidak bisa diedit.');
+        }
+
+        $title = 'Edit Relokasi';
+        $clients = Client::all();
+
+        return view('outbound.relokasi.edit', compact('title', 'outbound', 'clients'));
+    }
+
+    public function updateRelokasi(Request $request, $id): \Illuminate\Http\JsonResponse
+    {
+        $request->validate([
+            'from_address'   => 'required|string',
+            'from_contact'   => 'nullable|string|max:255',
+            'pickup_address' => 'required|string',
+            'to_contact'     => 'nullable|string|max:255',
+            'outbound_date'  => 'required|date',
+            'outbound_by'    => 'required|string|max:255',
+            'tks_dn_number'  => 'nullable|string|max:255',
+            'client_id'      => 'nullable|integer',
+            'remarks'        => 'nullable|string',
+        ]);
+
+        $outbound = Outbound::where('category', 'Relokasi')->findOrFail($id);
+
+        if ($outbound->status === 'cancel') {
+            return response()->json(['status' => false, 'message' => 'Relokasi sudah dibatalkan.']);
+        }
+
+        $outbound->update($request->only([
+            'from_address', 'from_contact', 'pickup_address', 'to_contact',
+            'outbound_date', 'outbound_by', 'tks_dn_number', 'client_id', 'remarks',
+        ]));
+
+        return response()->json(['status' => true]);
+    }
+
+    public function printRelokasi($id): View
+    {
+        $outbound = Outbound::with(['details', 'client'])
+            ->where('category', 'Relokasi')
+            ->findOrFail($id);
+
+        $title = 'Relokasi';
+        return view('outbound.relokasi.pdf', compact('title', 'outbound'));
+    }
+
     public function storeRelokasi(Request $request)
     {
         $request->validate([
             'from_address'  => 'required',
+            'from_contact'  => 'nullable|string|max:255',
             'pickup_address' => 'required',
+            'to_contact'    => 'nullable|string|max:255',
             'outbound_date' => 'required',
             'outbound_by'   => 'required',
             'products'      => 'required|array|min:1',
@@ -588,7 +645,9 @@ class OutboundController extends Controller
                 'number'         => self::generateOutboundNumber(),
                 'tks_dn_number'  => $request->post('tks_dn_number') ?: self::generateTksDnNumber(),
                 'from_address'   => $request->post('from_address'),
+                'from_contact'   => $request->post('from_contact'),
                 'pickup_address' => $request->post('pickup_address'),
+                'to_contact'     => $request->post('to_contact'),
                 'qty'            => count($request->post('products')),
                 'status'         => 'new',
                 'outbound_date'  => $request->post('outbound_date'),

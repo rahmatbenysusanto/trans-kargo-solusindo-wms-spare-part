@@ -25,6 +25,26 @@
             font-size: 0.75rem;
             font-weight: 600;
         }
+        .route-badge .badge {
+            white-space: normal;
+            max-width: 160px;
+            display: inline-block;
+        }
+        /* Action column stays visible when table scrolls horizontally */
+        .relokasi-table th.sticky-actions,
+        .relokasi-table td.sticky-actions {
+            position: sticky;
+            right: 0;
+            background: #fff;
+            z-index: 1;
+            box-shadow: -6px 0 6px -6px rgba(0, 0, 0, 0.15);
+        }
+        .relokasi-table thead th.sticky-actions {
+            background: #f5f5f9;
+        }
+        .relokasi-table tbody tr:hover td.sticky-actions {
+            background: #f5f5f9;
+        }
     </style>
 @endsection
 
@@ -101,16 +121,16 @@
                     </form>
                 </div>
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle table-sm text-nowrap">
+                    <table class="table table-hover align-middle table-sm mb-0 relokasi-table">
                         <thead class="table-light">
                             <tr>
                                 <th width="30">#</th>
                                 <th>Tanggal</th>
                                 <th>Ref#</th>
-                                <th>Rute Relokasi</th>
-                                <th class="text-center">Qty</th>
-                                <th>Status</th>
-                                <th class="text-center">Aksi</th>
+                                <th style="min-width: 220px;">Rute Relokasi</th>
+                                <th class="text-center" width="50">Qty</th>
+                                <th width="90">Status</th>
+                                <th class="text-center sticky-actions" width="120">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -132,10 +152,10 @@
                                         </div>
                                     </td>
                                     <td>
-                                        <div class="route-badge">
-                                            <span class="badge bg-label-secondary">{{ $item->from_address ?? 'WH Utama' }}</span>
+                                        <div class="route-badge flex-wrap">
+                                            <span class="badge bg-label-secondary text-wrap text-start">{{ $item->from_address ?? 'WH Utama' }}</span>
                                             <i class="ti tabler-arrow-right text-primary fs-6"></i>
-                                            <span class="badge bg-label-primary">{{ $item->pickup_address ?? '-' }}</span>
+                                            <span class="badge bg-label-primary text-wrap text-start">{{ $item->pickup_address ?? '-' }}</span>
                                         </div>
                                     </td>
                                     <td class="text-center">
@@ -146,13 +166,21 @@
                                             {{ strtoupper($item->status) }}
                                         </span>
                                     </td>
-                                    <td>
+                                    <td class="text-center sticky-actions">
                                         <div class="d-flex gap-1 justify-content-center">
                                             <a href="{{ route('outbound.relokasi.show', $item->id) }}"
                                                 class="btn btn-icon btn-sm btn-label-primary" title="Lihat Detail">
                                                 <i class="ti tabler-eye fs-5"></i>
                                             </a>
+                                            <a href="{{ route('outbound.relokasi.print', $item->id) }}" target="_blank"
+                                                class="btn btn-icon btn-sm btn-label-info" title="Print DN Relokasi">
+                                                <i class="ti tabler-printer fs-5"></i>
+                                            </a>
                                             @if ($item->status !== 'cancel')
+                                                <a href="{{ route('outbound.relokasi.edit', $item->id) }}"
+                                                    class="btn btn-icon btn-sm btn-label-warning" title="Edit Relokasi">
+                                                    <i class="ti tabler-edit fs-5"></i>
+                                                </a>
                                                 <button type="button" class="btn btn-icon btn-sm btn-label-danger"
                                                     onclick="cancelRelokasi({{ $item->id }}, '{{ $item->tks_dn_number ?? $item->number }}')"
                                                     title="Batalkan Relokasi">

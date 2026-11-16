@@ -127,7 +127,9 @@
 
         const data = {
             from_address:   fromAddress,
+            from_contact:   document.getElementById('from_contact').value.trim(),
             pickup_address: toAddress,
+            to_contact:     document.getElementById('to_contact').value.trim(),
             tks_dn_number:  document.getElementById('tks_dn_number').value,
             client_id:      document.getElementById('client_id')?.value || null,
             outbound_date:  date,
@@ -224,9 +226,11 @@
                                 </h6>
                                 <div class="mb-3">
                                     <label class="form-label small fw-bold text-dark">Dari Site (Asal) <span class="text-danger">*</span></label>
-                                    <input type="text" class="form-control border-light-subtle fw-bold" id="from_address"
-                                        placeholder="Contoh: WH Utama, Surabaya, Makasar..."
+                                    <input type="text" class="form-control border-light-subtle fw-bold mb-2" id="from_address"
+                                        placeholder="Alamat asal — Contoh: WH Utama, Tangerang..."
                                         list="site-suggestions-from">
+                                    <input type="text" class="form-control border-light-subtle mb-1" id="from_contact"
+                                        placeholder="PIC asal — Contoh: Budi / 0812xxxx">
                                     <datalist id="site-suggestions-from">
                                         <option value="WH Utama">
                                         <option value="Surabaya">
@@ -235,13 +239,15 @@
                                         <option value="Bandung">
                                         <option value="Medan">
                                     </datalist>
-                                    <small class="text-muted">Lokasi asal barang dikirim</small>
+                                    <small class="text-muted">Alamat + PIC lokasi asal barang</small>
                                 </div>
                                 <div class="mb-3">
                                     <label class="form-label small fw-bold text-dark">Ke Site (Tujuan) <span class="text-danger">*</span></label>
-                                    <input type="text" class="form-control border-light-subtle fw-bold text-primary" id="pickup_address"
-                                        placeholder="Contoh: Surabaya, Makasar, Jakarta..."
+                                    <input type="text" class="form-control border-light-subtle fw-bold text-primary mb-2" id="pickup_address"
+                                        placeholder="Alamat tujuan — Contoh: Surabaya, Makasar..."
                                         list="site-suggestions-to">
+                                    <input type="text" class="form-control border-light-subtle text-primary mb-1" id="to_contact"
+                                        placeholder="PIC tujuan — Contoh: Andi / 0813xxxx">
                                     <datalist id="site-suggestions-to">
                                         <option value="WH Utama">
                                         <option value="Surabaya">
@@ -250,7 +256,7 @@
                                         <option value="Bandung">
                                         <option value="Medan">
                                     </datalist>
-                                    <small class="text-muted">Lokasi tujuan barang dikirim</small>
+                                    <small class="text-muted">Alamat + PIC lokasi tujuan barang</small>
                                 </div>
                                 <div class="mb-0">
                                     <label class="form-label small fw-bold text-dark">Client</label>

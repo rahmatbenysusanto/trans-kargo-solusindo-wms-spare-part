@@ -178,6 +178,9 @@ Route::middleware([AuthMiddleware::class])->group(function () {
             Route::post('/store', 'storeRelokasi')->name('outbound.relokasi.store');
             Route::get('/get-inventory', 'getInventoryRelokasi')->name('outbound.relokasi.get.inventory');
             Route::post('/cancel', 'cancelRelokasi')->name('outbound.relokasi.cancel');
+            Route::get('/edit/{id}', 'editRelokasi')->name('outbound.relokasi.edit');
+            Route::post('/update/{id}', 'updateRelokasi')->name('outbound.relokasi.update');
+            Route::get('/print/{id}', 'printRelokasi')->name('outbound.relokasi.print');
             Route::get('/{id}', 'showRelokasi')->name('outbound.relokasi.show');
         });
 

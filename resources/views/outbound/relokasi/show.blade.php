@@ -17,6 +17,14 @@
                 <a href="{{ route('outbound.relokasi.index') }}" class="btn btn-label-secondary">
                     <i class="ti tabler-arrow-left me-1"></i> Kembali
                 </a>
+                <a href="{{ route('outbound.relokasi.print', $outbound->id) }}" target="_blank" class="btn btn-primary">
+                    <i class="ti tabler-printer me-1"></i> Print DN
+                </a>
+                @if ($outbound->status !== 'cancel')
+                    <a href="{{ route('outbound.relokasi.edit', $outbound->id) }}" class="btn btn-warning">
+                        <i class="ti tabler-edit me-1"></i> Edit
+                    </a>
+                @endif
                 @if ($outbound->status !== 'cancel')
                     <button type="button" class="btn btn-danger"
                         onclick="cancelRelokasi({{ $outbound->id }}, '{{ $outbound->tks_dn_number ?? $outbound->number }}')">
@@ -40,6 +48,9 @@
                                 {{ $outbound->from_address ?? 'WH Utama' }}
                             </span>
                         </div>
+                        @if ($outbound->from_contact)
+                            <div class="small text-muted mb-1"><i class="ti tabler-user me-1"></i>{{ $outbound->from_contact }}</div>
+                        @endif
                         <small class="text-muted fw-medium text-uppercase">ASAL</small>
                     </div>
                     <div class="text-center">
@@ -53,6 +64,9 @@
                                 {{ $outbound->pickup_address ?? '-' }}
                             </span>
                         </div>
+                        @if ($outbound->to_contact)
+                            <div class="small text-muted mb-1"><i class="ti tabler-user me-1"></i>{{ $outbound->to_contact }}</div>
+                        @endif
                         <small class="text-muted fw-medium text-uppercase">TUJUAN</small>
                     </div>
                 </div>
