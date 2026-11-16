@@ -546,12 +546,18 @@ class InboundController extends Controller
         try {
             DB::beginTransaction();
             $inboundId = $request->post('id');
+            $detailId  = $request->post('detail_id'); // optional: cancel satu SN saja
             $inbound = Inbound::with('details')->findOrFail($inboundId);
 
             // Fetch items that have NOT been put away
-            $pendingDetails = InboundDetail::where('inbound_id', $inboundId)
-                ->whereNull('storage_level_id')
-                ->get();
+            $pendingQuery = InboundDetail::where('inbound_id', $inboundId)
+                ->whereNull('storage_level_id');
+
+            if ($detailId) {
+                $pendingQuery->where('id', $detailId);
+            }
+
+            $pendingDetails = $pendingQuery->get();
 
             $finishedDetailsCount = InboundDetail::where('inbound_id', $inboundId)
                 ->whereNotNull('storage_level_id')
@@ -561,7 +567,9 @@ class InboundController extends Controller
                 return response()->json(['status' => false, 'message' => 'No pending items found to cancel.']);
             }
 
-            if ($finishedDetailsCount === 0) {
+            $isSingle = (bool) $detailId;
+
+            if (!$isSingle && $finishedDetailsCount === 0) {
                 // If no items were processed yet, cancel the entire Inbound record
                 $inbound->update(['status' => 'cancel']);
             } else {
@@ -588,11 +596,19 @@ class InboundController extends Controller
                     ]);
                 }
 
-                // Update original inbound to reflect only the finished items count
-                $inbound->update([
-                    'qty' => $finishedDetailsCount,
-                    'status' => 'close'
-                ]);
+                if ($isSingle) {
+                    // Hanya satu SN yang dipindah: inbound asli tetap terbuka,
+                    // qty dikurangi sebanyak detail yang dipindah.
+                    $inbound->update([
+                        'qty' => max(0, $inbound->qty - $pendingDetails->count()),
+                    ]);
+                } else {
+                    // Update original inbound to reflect only the finished items count
+                    $inbound->update([
+                        'qty' => $finishedDetailsCount,
+                        'status' => 'close'
+                    ]);
+                }
             }
 
             DB::commit();

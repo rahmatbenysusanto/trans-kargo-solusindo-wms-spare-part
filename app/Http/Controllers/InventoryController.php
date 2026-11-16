@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use App\Models\Client;
 use App\Models\Inventory;
@@ -1582,6 +1583,96 @@ class InventoryController extends Controller
         }
         echo "</tbody></table>";
         exit;
+    }
+
+    /**
+     * Manual take out: keluarkan unit yang sudah put away tanpa lewat transaksi Outbound.
+     * Dipakai untuk kasus salah input / barang tidak layak simpan.
+     */
+    public function takeOut(Request $request): View
+    {
+        $title = 'Manual Take Out';
+        $search = trim($request->get('search', ''));
+        $user = Auth::user();
+
+        $recent = \App\Models\InventoryHistory::with('inventory')
+            ->where('category', 'Manual Take Out')
+            ->latest()
+            ->limit(20)
+            ->get();
+
+        $inventory = null;
+        if ($search !== '') {
+            $query = Inventory::with(['storageLevel.bin.rak.zone', 'client', 'brand', 'productGroup']);
+            $this->applyClientFilter($query, null);
+            $inventory = $query->where(function ($q) use ($search) {
+                $q->where('serial_number', $search)
+                    ->orWhere('unique_id', $search)
+                    ->orWhere('serial_number', 'like', "%{$search}%")
+                    ->orWhere('unique_id', 'like', "%{$search}%");
+            })->first();
+        }
+
+        return view('inventory.take-out', compact('title', 'search', 'inventory', 'recent', 'user'));
+    }
+
+    public function takeOutStore(Request $request)
+    {
+        $request->validate([
+            'inventory_id' => 'required|integer',
+            'reason'       => 'required|string|max:1000',
+        ]);
+
+        $user = Auth::user();
+        if (!$user->isAdminWMS()) {
+            return response()->json(['status' => false, 'message' => 'Hanya Admin WMS yang dapat melakukan take out manual.']);
+        }
+
+        $query = Inventory::with('storageLevel.bin.rak.zone');
+        $this->applyClientFilter($query, null);
+        $inventory = $query->find($request->post('inventory_id'));
+
+        if (!$inventory) {
+            return response()->json(['status' => false, 'message' => 'Inventory tidak ditemukan.']);
+        }
+
+        if ((int) $inventory->qty <= 0) {
+            return response()->json(['status' => false, 'message' => 'Item tidak sedang berada di stok (qty 0).']);
+        }
+
+        $location = 'N/A';
+        $level = $inventory->storageLevel;
+        if ($level && $level->bin?->rak?->zone) {
+            $location = "{$level->bin->rak->zone->name}-{$level->bin->rak->name}-{$level->bin->name}-{$level->name}";
+        }
+
+        DB::beginTransaction();
+        try {
+            $inventory->update([
+                'qty'                => 0,
+                'status'             => 'Write-off',
+                'last_movement_date' => now(),
+            ]);
+
+            \App\Models\InventoryHistory::create([
+                'inventory_id'     => $inventory->id,
+                'serial_number'    => $inventory->serial_number,
+                'type'             => 'Adjustment',
+                'category'         => 'Manual Take Out',
+                'reference_number' => $inventory->unique_id,
+                'description'      => 'Manual take out: ' . $request->post('reason'),
+                'user'             => $user->name,
+                'from_location'    => $location,
+                'to_location'      => 'TAKE OUT',
+            ]);
+
+            DB::commit();
+
+            return response()->json(['status' => true, 'message' => 'Item berhasil dikeluarkan dari stok.']);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            return response()->json(['status' => false, 'message' => $e->getMessage()]);
+        }
     }
 
     public function editSn()

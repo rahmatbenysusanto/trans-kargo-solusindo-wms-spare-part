@@ -36,6 +36,7 @@ class MenuSeeder extends Seeder
             'Inventory: Cycle Count',
             'Inventory: Asset Group',
             'Inventory: Edit Serial Number',
+            'Inventory: Manual Take Out',
 
             // Outbound
             'Outbound',

@@ -245,6 +245,7 @@
                                     <th class="text-center">Condition</th>
                                     <th class="text-center">Status</th>
                                     <th>Storage Location</th>
+                                    <th class="text-center">Action</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -307,6 +308,18 @@
                                                     FOR SHELVING</span>
                                             @endif
                                         </td>
+                                        <td class="text-center">
+                                            @if (!$detail->storageLevel && $inbound->status !== 'cancel')
+                                                <button type="button" class="btn btn-sm btn-label-danger py-0 px-2"
+                                                    style="font-size: 0.7rem;"
+                                                    onclick="cancelDetail({{ $detail->id }}, '{{ $detail->serial_number }}')"
+                                                    title="Cancel SN ini saja">
+                                                    <i class="ti tabler-x"></i> Cancel
+                                                </button>
+                                            @else
+                                                <span class="text-muted small">-</span>
+                                            @endif
+                                        </td>
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -316,4 +329,43 @@
             </div>
         </div>
     </div>
+@endsection
+
+@section('js')
+<script>
+    function cancelDetail(detailId, sn) {
+        Swal.fire({
+            title: 'Cancel SN ini?',
+            html: `SN <strong>${sn}</strong> akan dipindah ke inbound cancel dan tidak ikut Put Away.`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, cancel',
+            cancelButtonText: 'Batal',
+            customClass: { confirmButton: 'btn btn-danger me-1', cancelButton: 'btn btn-label-secondary' },
+            buttonsStyling: false
+        }).then(result => {
+            if (!result.isConfirmed) return;
+
+            fetch('{{ route('receiving.put.away.cancel') }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({ id: {{ $inbound->id }}, detail_id: detailId })
+            })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.status) {
+                        Swal.fire('Cancelled', 'SN berhasil dipindah ke inbound cancel.', 'success')
+                            .then(() => window.location.reload());
+                    } else {
+                        Swal.fire('Error', data.message || 'Gagal cancel SN.', 'error');
+                    }
+                })
+                .catch(err => Swal.fire('Error', err.message || 'Terjadi kesalahan.', 'error'));
+        });
+    }
+</script>
 @endsection

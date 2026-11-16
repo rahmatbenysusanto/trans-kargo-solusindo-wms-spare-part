@@ -253,6 +253,7 @@
                             Auth::user()->hasMenu('Inventory: Write-off') ||
                             Auth::user()->hasMenu('Inventory: Edit Serial Number') ||
                             Auth::user()->hasMenu('Inventory: Edit Part Number') ||
+                            Auth::user()->hasMenu('Inventory: Manual Take Out') ||
                             Auth::user()->hasMenu('Inventory: Cycle Count') ||
                             Auth::user()->hasMenu('Inventory: Asset Group');
 
@@ -395,6 +396,13 @@
                                     <li class="menu-item {{ $title == 'Edit Part Number' ? 'active' : '' }}">
                                         <a href="{{ route('inventory.edit.part-number') }}" class="menu-link">
                                             <div data-i18n="Edit Part Number">Edit Part Number</div>
+                                        </a>
+                                    </li>
+                                @endif
+                                @if (Auth::user()->hasMenu('Inventory: Manual Take Out'))
+                                    <li class="menu-item {{ $title == 'Manual Take Out' ? 'active' : '' }}">
+                                        <a href="{{ route('inventory.take-out') }}" class="menu-link">
+                                            <div data-i18n="Manual Take Out">Manual Take Out</div>
                                         </a>
                                     </li>
                                 @endif

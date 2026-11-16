@@ -131,6 +131,9 @@ Route::middleware([AuthMiddleware::class])->group(function () {
         Route::get('/history', 'history')->name('inventory.history');
         Route::get('/history/pdf', 'historyPdf')->name('inventory.history.pdf');
         Route::get('/history/excel', 'historyExcel')->name('inventory.history.excel');
+        Route::get('/take-out', 'takeOut')->name('inventory.take-out');
+        Route::post('/take-out', 'takeOutStore')->name('inventory.take-out.store');
+
         Route::get('/edit-sn', 'editSn')->name('inventory.edit.sn');
         Route::post('/edit-sn', 'updateSn')->name('inventory.update.sn');
         Route::get('/edit-part-number', 'editPartNumber')->name('inventory.edit.part-number');

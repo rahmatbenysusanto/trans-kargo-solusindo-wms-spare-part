@@ -55,6 +55,12 @@
                     <p class="text-muted small mb-0">Track lifecycle and complete specifications of the unit.</p>
                 </div>
                 <div class="d-flex gap-2 align-items-center">
+                    @if (Auth::user()->hasMenu('Inventory: Manual Take Out') && $inventory->qty > 0)
+                        <a href="{{ route('inventory.take-out', ['search' => $inventory->serial_number]) }}"
+                            class="btn btn-sm btn-danger">
+                            <i class="ti tabler-package-export me-1"></i> Take Out
+                        </a>
+                    @endif
                     <div class="dropdown">
                         <button class="btn btn-sm btn-outline-primary dropdown-toggle" type="button"
                             data-bs-toggle="dropdown" aria-expanded="false">
