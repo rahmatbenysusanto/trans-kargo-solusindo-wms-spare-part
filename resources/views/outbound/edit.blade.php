@@ -468,13 +468,17 @@
     }
 
     // Override fetchInventory to use edit-friendly params
-    const originalFetchInventory = window.fetchInventory;
     window.fetchInventory = function() {
         const clientId = document.getElementById('client_id')?.value || '';
         const search = document.getElementById('inventorySearch')?.value || '';
+        const po = document.getElementById('inventoryPoFilter')?.value || '';
         const tbody = document.getElementById('inventoryListBody');
 
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-5"><div class="spinner-border text-primary mb-3"></div><p class="text-muted mb-0">Loading...</p></td></tr>';
+        const selectAll = document.getElementById('selectAllInventory');
+        if (selectAll) selectAll.checked = false;
+        updateBulkSelection();
+
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center py-5"><div class="spinner-border text-primary mb-3"></div><p class="text-muted mb-0">Loading...</p></td></tr>';
 
         // Collect SNs to exclude (already in the outbound)
         const excludeSNs = new Set();
@@ -486,7 +490,7 @@
         addedItems.forEach(i => excludeSNs.add(i.serial_number));
 
         const category = '{{ $outbound->category }}';
-        const url = `{{ route('outbound.get.inventory') }}?client_id=${clientId}&search=${search}&category=${category}`;
+        const url = `{{ route('outbound.get.inventory') }}?client_id=${clientId}&search=${encodeURIComponent(search)}&po=${encodeURIComponent(po)}&category=${category}`;
 
         fetch(url)
             .then(r => r.json())
@@ -495,28 +499,31 @@
                 const filtered = data.filter(item => !excludeSNs.has(item.serial_number));
 
                 tbody.innerHTML = '';
+                inventoryFetchItems = filtered;
                 document.getElementById('inventoryResultCount').textContent = `Found ${filtered.length} available items`;
 
                 if (filtered.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-5"><i class="ti tabler-search-off fs-1 text-muted mb-3"></i><h6 class="text-muted mb-0">No available items</h6></td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="8" class="text-center py-5"><i class="ti tabler-search-off fs-1 text-muted mb-3"></i><h6 class="text-muted mb-0">No available items</h6></td></tr>';
                     return;
                 }
 
-                filtered.forEach(item => {
+                filtered.forEach((item, index) => {
                     tbody.innerHTML += `
                         <tr>
-                            <td class="ps-4 fw-bold text-dark"><span class="badge bg-label-dark">${item.unique_id}</span></td>
+                            <td class="ps-4"><input type="checkbox" class="form-check-input inventory-row-check" data-index="${index}"></td>
+                            <td class="fw-bold text-dark"><span class="badge bg-label-dark">${item.unique_id}</span></td>
                             <td>
                                 <div class="d-flex flex-column">
                                     <span class="fw-bold text-dark">${item.part_name}</span>
                                     <small class="text-muted">${item.part_number}</small>
                                 </div>
                             </td>
+                            <td><span class="text-secondary fw-medium">${item.sap_po_number ?? '-'}</span></td>
                             <td><span class="fw-medium">${item.serial_number}</span></td>
                             <td><span class="badge bg-label-secondary">${item.brand}</span></td>
                             <td><span class="text-primary fw-medium"><i class="ti tabler-map-pin me-1"></i> ${item.location}</span></td>
                             <td class="text-center pe-4">
-                                <button class="btn btn-primary btn-sm rounded-pill px-3" onclick='pickInventoryItem(${JSON.stringify(item)})'>
+                                <button class="btn btn-primary btn-sm rounded-pill px-3" onclick='pickInventoryItem(${JSON.stringify(item).replace(/'/g, "&#39;")})'>
                                     <i class="ti tabler-plus me-1"></i> Select
                                 </button>
                             </td>
@@ -525,7 +532,7 @@
                 });
             })
             .catch(error => {
-                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-5 text-danger">Error: ${error.message}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-5 text-danger">Error: ${error.message}</td></tr>`;
             });
     };
 

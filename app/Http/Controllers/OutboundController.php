@@ -845,7 +845,7 @@ class OutboundController extends Controller
     {
         try {
             $clientId = $request->get('client_id');
-            $query = \App\Models\Inventory::with(['storageLevel.bin.rak.zone', 'brand', 'productGroup'])
+            $query = \App\Models\Inventory::with(['storageLevel.bin.rak.zone', 'brand', 'productGroup', 'details.inboundDetail.inbound'])
                 ->where('qty', '>', 0)
                 ->when(!in_array($request->category, ['RMA', 'Faulty', 'Spare from/to Replacement']), function ($query) {
                     return $query->where('condition', '!=', 'faulty');
@@ -882,6 +882,14 @@ class OutboundController extends Controller
                 });
             }
 
+            // Filter by SAP PO# (from originating inbound)
+            if ($request->po) {
+                $po = $request->po;
+                $query->whereHas('details.inboundDetail.inbound', function ($q) use ($po) {
+                    $q->where('sap_po_number', 'like', "%$po%");
+                });
+            }
+
             // Bulk lookup by exact serial numbers (from paste feature)
             $serialNumbersInput = $request->get('serial_numbers');
             $isSerialNumberLookup = false;
@@ -901,7 +909,7 @@ class OutboundController extends Controller
             }
 
             $data = $query->latest()
-                ->when(!$isSerialNumberLookup, fn($q) => $q->limit(50))
+                ->when(!$isSerialNumberLookup, fn($q) => $q->limit($request->po ? 1000 : 50))
                 ->get()
                 ->map(function ($item) {
                 $location = 'N/A';
@@ -911,6 +919,8 @@ class OutboundController extends Controller
                         $item->storageLevel->bin->name . '-' .
                         $item->storageLevel->name;
                 }
+
+                $inbound = $item->details->first()?->inboundDetail?->inbound;
 
                 return [
                     'id' => $item->id,
@@ -923,7 +933,9 @@ class OutboundController extends Controller
                     'product_group' => ($item->productGroup ? $item->productGroup->name : '-'),
                     'condition' => $item->condition,
                     'status' => $item->status,
-                    'location' => $location
+                    'location' => $location,
+                    'sap_po_number' => $inbound?->sap_po_number,
+                    'inbound_number' => $inbound?->number
                 ];
             });
 

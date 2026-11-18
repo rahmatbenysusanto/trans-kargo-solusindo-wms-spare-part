@@ -52,13 +52,23 @@
             <div class="modal-body p-0 bg-light-subtle">
                 <div class="p-4 bg-white border-bottom shadow-xs">
                     <div class="row align-items-center g-3">
-                        <div class="col-md-8">
+                        <div class="col-md-5">
                             <div
                                 class="input-group input-group-merge border rounded-pill overflow-hidden bg-light transition-all search-input-group">
                                 <span class="input-group-text bg-transparent border-0 pe-1 fs-4"><i
                                         class="ti tabler-search text-primary"></i></span>
                                 <input type="text" class="form-control border-0 bg-transparent py-2 shadow-none"
                                     id="inventorySearch" placeholder="Search by Asset#, Serial Number, or Part Name..."
+                                    onkeyup="fetchInventory()">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div
+                                class="input-group input-group-merge border rounded-pill overflow-hidden bg-light transition-all search-input-group">
+                                <span class="input-group-text bg-transparent border-0 pe-1 fs-4"><i
+                                        class="ti tabler-file-description text-primary"></i></span>
+                                <input type="text" class="form-control border-0 bg-transparent py-2 shadow-none"
+                                    id="inventoryPoFilter" placeholder="Filter by SAP PO#"
                                     onkeyup="fetchInventory()">
                             </div>
                         </div>
@@ -109,8 +119,13 @@
                     <table class="table table-hover align-middle mb-0">
                         <thead class="bg-label-secondary text-uppercase small ls-1 fw-bold border-top-0">
                             <tr>
-                                <th class="ps-4">Warehouse Asset ID</th>
+                                <th class="ps-4" style="width: 40px;">
+                                    <input type="checkbox" class="form-check-input" id="selectAllInventory"
+                                        onchange="toggleSelectAllInventory(this)" title="Select all displayed items">
+                                </th>
+                                <th>Warehouse Asset ID</th>
                                 <th>Specification</th>
+                                <th>SAP PO#</th>
                                 <th>Serial Number</th>
                                 <th>Brand</th>
                                 <th>Location</th>
@@ -124,11 +139,18 @@
                 </div>
             </div>
             <div class="modal-footer bg-white border-top p-3 justify-content-between">
-                <div>
+                <div class="d-flex align-items-center gap-3">
                     <small class="text-muted" id="inventoryResultCount">Found 0 items</small>
+                    <small class="text-muted d-none" id="inventorySelectedCount"></small>
                 </div>
-                <button type="button" class="btn btn-label-secondary rounded-pill px-4 waves-effect"
-                    data-bs-dismiss="modal">Finished Selection</button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-primary rounded-pill px-4 waves-effect d-none"
+                        id="addSelectedBtn" onclick="addSelectedInventory()">
+                        <i class="ti tabler-plus me-1"></i> Add Selected (<span id="addSelectedCount">0</span>)
+                    </button>
+                    <button type="button" class="btn btn-label-secondary rounded-pill px-4 waves-effect"
+                        data-bs-dismiss="modal">Finished Selection</button>
+                </div>
             </div>
         </div>
     </div>
@@ -163,15 +185,22 @@
 </style>
 
 <script>
+    let inventoryFetchItems = [];
+
     function fetchInventory() {
         const clientId = document.getElementById('client_id').value;
         const search = document.getElementById('inventorySearch').value;
+        const po = (document.getElementById('inventoryPoFilter') || {}).value || '';
         const tbody = document.getElementById('inventoryListBody');
+
+        const selectAll = document.getElementById('selectAllInventory');
+        if (selectAll) selectAll.checked = false;
+        updateBulkSelection();
 
         // No longer forcing client selection to allow fetching products with no client
 
         tbody.innerHTML =
-            '<tr><td colspan="6" class="text-center py-5"><div class="spinner-border text-primary shadow-sm mb-3"></div><p class="text-muted fw-medium mb-0">Scanning inventory database...</p></td></tr>';
+            '<tr><td colspan="8" class="text-center py-5"><div class="spinner-border text-primary shadow-sm mb-3"></div><p class="text-muted fw-medium mb-0">Scanning inventory database...</p></td></tr>';
 
         // Collect existing IDs to exclude
         const keys = ['outbound_temp_products', 'outbound_products', 'outbound_f_products', 'outbound_rma_products',
@@ -189,7 +218,7 @@
 
         const category = document.getElementById('category').value;
         const url =
-            `{{ route('outbound.get.inventory') }}?client_id=${clientId}&search=${search}&exclude_ids=${excludeIds.join(',')}&category=${category}`;
+            `{{ route('outbound.get.inventory') }}?client_id=${clientId}&search=${encodeURIComponent(search)}&po=${encodeURIComponent(po)}&exclude_ids=${excludeIds.join(',')}&category=${category}`;
 
         fetch(url)
             .then(r => {
@@ -198,28 +227,31 @@
             })
             .then(data => {
                 tbody.innerHTML = '';
+                inventoryFetchItems = data;
                 document.getElementById('inventoryResultCount').innerText = `Found ${data.length} available items`;
 
                 if (data.length === 0) {
                     tbody.innerHTML =
-                        '<tr><td colspan="6" class="text-center py-5"><i class="ti tabler-search-off fs-1 text-muted mb-3 d-block"></i><h6 class="text-muted mb-0">No available units found matching your search.</h6></td></tr>';
+                        '<tr><td colspan="8" class="text-center py-5"><i class="ti tabler-search-off fs-1 text-muted mb-3 d-block"></i><h6 class="text-muted mb-0">No available units found matching your search.</h6></td></tr>';
                     return;
                 }
-                data.forEach(item => {
+                data.forEach((item, index) => {
                     tbody.innerHTML += `
                         <tr class="animate__animated animate__fadeIn">
-                            <td class="ps-4 fw-bold text-dark"><span class="badge bg-label-dark rounded-pill shadow-xs">${item.unique_id}</span></td>
+                            <td class="ps-4"><input type="checkbox" class="form-check-input inventory-row-check" data-index="${index}"></td>
+                            <td class="fw-bold text-dark"><span class="badge bg-label-dark rounded-pill shadow-xs">${item.unique_id}</span></td>
                             <td>
                                 <div class="d-flex flex-column">
                                     <span class="fw-bold text-dark">${item.part_name}</span>
                                     <small class="text-muted font-small">${item.part_number}</small>
                                 </div>
                             </td>
+                            <td><span class="text-secondary fw-medium">${item.sap_po_number ?? '-'}</span></td>
                             <td><span class="fw-medium">${item.serial_number}</span></td>
                             <td><span class="badge bg-label-secondary border-0">${item.brand}</span></td>
                             <td><span class="text-primary fw-medium"><i class="ti tabler-map-pin me-1"></i> ${item.location}</span></td>
                             <td class="text-center pe-4">
-                                <button class="btn btn-primary btn-sm rounded-pill px-3 shadow-sm select-unit-btn waves-effect" onclick='pickInventoryItem(${JSON.stringify(item)})'>
+                                <button class="btn btn-primary btn-sm rounded-pill px-3 shadow-sm select-unit-btn waves-effect" onclick='pickInventoryItem(${JSON.stringify(item).replace(/'/g, "&#39;")})'>
                                     <i class="ti tabler-plus me-1"></i> Select
                                 </button>
                             </td>
@@ -230,7 +262,7 @@
             .catch(error => {
                 console.error('Fetch error:', error);
                 tbody.innerHTML =
-                    `<tr><td colspan="6" class="text-center py-5"><div class="badge bg-label-danger fs-6 rounded-pill px-4 py-2 mb-2"><i class="ti tabler-alert-circle me-1"></i> Error</div><p class="text-muted mb-0">Failed to load inventory: ${error.message}</p></td></tr>`;
+                    `<tr><td colspan="8" class="text-center py-5"><div class="badge bg-label-danger fs-6 rounded-pill px-4 py-2 mb-2"><i class="ti tabler-alert-circle me-1"></i> Error</div><p class="text-muted mb-0">Failed to load inventory: ${error.message}</p></td></tr>`;
             });
     }
 
@@ -396,5 +428,57 @@
             // Re-fetch to skip selected item
             fetchInventory();
         }
+    }
+
+    function toggleSelectAllInventory(master) {
+        document.querySelectorAll('.inventory-row-check').forEach(cb => {
+            cb.checked = master.checked;
+        });
+        updateBulkSelection();
+    }
+
+    function updateBulkSelection() {
+        const checked = document.querySelectorAll('.inventory-row-check:checked').length;
+        const btn = document.getElementById('addSelectedBtn');
+        const countEl = document.getElementById('addSelectedCount');
+        const selEl = document.getElementById('inventorySelectedCount');
+        if (btn) btn.classList.toggle('d-none', checked === 0);
+        if (countEl) countEl.innerText = checked;
+        if (selEl) {
+            selEl.classList.toggle('d-none', checked === 0);
+            selEl.innerText = `${checked} selected`;
+        }
+    }
+
+    // Delegated listener: works for rows re-rendered by fetchInventory
+    document.addEventListener('change', function(e) {
+        if (e.target && e.target.classList.contains('inventory-row-check')) {
+            updateBulkSelection();
+        }
+    });
+
+    function addSelectedInventory() {
+        if (typeof window.onReceivePickedItem !== 'function') return;
+
+        const indexes = Array.from(document.querySelectorAll('.inventory-row-check:checked'))
+            .map(cb => parseInt(cb.dataset.index, 10));
+        let added = 0;
+        indexes.forEach(i => {
+            const item = inventoryFetchItems[i];
+            if (!item) return;
+            window.onReceivePickedItem(item);
+            added++;
+        });
+
+        const Toast = Swal.mixin({
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 1500,
+            timerProgressBar: false
+        });
+        Toast.fire({ icon: 'success', title: `${added} item(s) added` });
+
+        fetchInventory();
     }
 </script>
