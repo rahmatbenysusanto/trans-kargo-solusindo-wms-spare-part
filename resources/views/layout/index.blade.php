@@ -411,7 +411,7 @@
                     @endif
 
                     @if ($hasOutbound)
-                        <li class="menu-item {{ in_array($title, ['Outbound', 'Relokasi']) ? 'show open' : '' }}">
+                        <li class="menu-item {{ in_array($title, ['Outbound', 'Relokasi', 'Other Case']) ? 'show open' : '' }}">
                             <a href="javascript:void(0);" class="menu-link menu-toggle">
                                 <i class="menu-icon icon-base ti tabler-truck-delivery"></i>
                                 <div data-i18n="Outbound">Outbound</div>
@@ -425,6 +425,11 @@
                                 <li class="menu-item {{ $title == 'Relokasi' ? 'active' : '' }}">
                                     <a href="{{ route('outbound.relokasi.index') }}" class="menu-link">
                                         <div data-i18n="Relokasi">Relokasi</div>
+                                    </a>
+                                </li>
+                                <li class="menu-item {{ $title == 'Other Case' ? 'active' : '' }}">
+                                    <a href="{{ route('outbound.other-case.index') }}" class="menu-link">
+                                        <div data-i18n="Other Case">Other Case</div>
                                     </a>
                                 </li>
                             </ul>

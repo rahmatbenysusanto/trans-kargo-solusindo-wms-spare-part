@@ -146,7 +146,7 @@ class OutboundController extends Controller
         return $this->storeOutbound($request, 'Write-off');
     }
 
-    private static function getRomanMonth($month)
+    public static function getRomanMonth($month)
     {
         $roman = [
             1 => 'I',

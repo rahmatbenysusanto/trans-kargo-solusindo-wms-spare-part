@@ -187,6 +187,15 @@ Route::middleware([AuthMiddleware::class])->group(function () {
             Route::get('/{id}', 'showRelokasi')->name('outbound.relokasi.show');
         });
 
+        Route::prefix('/other-case')->controller(\App\Http\Controllers\OtherCaseController::class)->group(function () {
+            Route::get('/', 'index')->name('outbound.other-case.index');
+            Route::get('/create', 'create')->name('outbound.other-case.create');
+            Route::post('/store', 'store')->name('outbound.other-case.store');
+            Route::post('/cancel', 'cancel')->name('outbound.other-case.cancel');
+            Route::get('/print/{id}', 'print')->name('outbound.other-case.print');
+            Route::get('/{id}', 'show')->name('outbound.other-case.show');
+        });
+
         Route::get('/{id}', 'show')->name('outbound.show');
         Route::get('/print/{id}', 'printPdf')->name('outbound.print');
         Route::post('/cancel', 'cancel')->name('outbound.cancel');
