@@ -44,14 +44,14 @@
                     <i class="ti tabler-file-description me-2 text-primary"></i>
                     Detail Other Case: <span class="text-primary">{{ $otherCase->dn_number }}</span>
                 </h4>
-                <p class="text-muted mb-0">Informasi DN untuk barang diluar data asset.</p>
+                <p class="text-muted mb-0">Informasi {{ $otherCase->direction === 'receiving' ? 'RNM (Receiving)' : 'DNM (Delivery)' }} untuk barang diluar data asset.</p>
             </div>
             <div class="d-flex gap-2">
                 <a href="{{ route('outbound.other-case.index') }}" class="btn btn-label-secondary">
                     <i class="ti tabler-arrow-left me-1"></i> Kembali
                 </a>
                 <a href="{{ route('outbound.other-case.print', $otherCase->id) }}" target="_blank" class="btn btn-primary">
-                    <i class="ti tabler-printer me-1"></i> Print DN
+                    <i class="ti tabler-printer me-1"></i> Print {{ $otherCase->direction === 'receiving' ? 'RN' : 'DN' }} PDF
                 </a>
                 @if ($otherCase->status !== 'cancel')
                     <button type="button" class="btn btn-danger"
@@ -75,8 +75,13 @@
                     <table class="table table-bordered mb-0 table-sm">
                         <tbody>
                             <tr>
-                                <th class="bg-light-subtle text-muted w-25 py-2 px-3 small fw-medium">DN#</th>
-                                <td class="fw-bold py-2 px-3 text-primary small">{{ $otherCase->dn_number }}</td>
+                                <th class="bg-light-subtle text-muted w-25 py-2 px-3 small fw-medium">{{ $otherCase->direction === 'receiving' ? 'RN#' : 'DN#' }}</th>
+                                <td class="fw-bold py-2 px-3 text-primary small">
+                                    {{ $otherCase->dn_number }}
+                                    <span class="badge {{ $otherCase->direction === 'receiving' ? 'bg-label-info' : 'bg-label-primary' }} ms-1">
+                                        {{ $otherCase->direction === 'receiving' ? 'RNM' : 'DNM' }}
+                                    </span>
+                                </td>
                                 <th class="bg-light-subtle text-muted w-25 py-2 px-3 small fw-medium">Case Type</th>
                                 <td class="py-2 px-3 small"><span class="badge bg-label-info">{{ $otherCase->case_type }}</span></td>
                             </tr>
@@ -101,14 +106,14 @@
                                 </td>
                             </tr>
                             <tr>
-                                <th class="bg-light-subtle text-muted w-25 py-2 px-3 small fw-medium">Recipient</th>
+                                <th class="bg-light-subtle text-muted w-25 py-2 px-3 small fw-medium">{{ $otherCase->direction === 'receiving' ? 'Pengirim' : 'Recipient' }}</th>
                                 <td class="fw-bold py-2 px-3 text-dark small">{{ $otherCase->recipient_name }}</td>
                                 <th class="bg-light-subtle text-muted w-25 py-2 px-3 small fw-medium">Client</th>
                                 <td class="fw-bold py-2 px-3 text-dark small">{{ $otherCase->client?->name ?? '-' }}</td>
                             </tr>
                             @if ($otherCase->recipient_address)
                                 <tr>
-                                    <th class="bg-light-subtle text-muted py-2 px-3 small fw-medium">Alamat Penerima</th>
+                                    <th class="bg-light-subtle text-muted py-2 px-3 small fw-medium">{{ $otherCase->direction === 'receiving' ? 'Alamat Pengirim' : 'Alamat Penerima' }}</th>
                                     <td class="py-2 px-3 small text-dark" colspan="3" style="white-space: pre-wrap;">{{ $otherCase->recipient_address }}</td>
                                 </tr>
                             @endif

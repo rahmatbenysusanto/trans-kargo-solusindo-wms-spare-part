@@ -69,6 +69,7 @@
         }
 
         const data = {
+            direction:         document.querySelector('input[name="direction"]:checked').value,
             case_type:         document.getElementById('case_type').value.trim(),
             client_id:         document.getElementById('client_id').value || null,
             recipient_name:    document.getElementById('recipient_name').value.trim(),
@@ -97,7 +98,18 @@
         .catch(e => Swal.fire('Error', e.message, 'error'));
     }
 
-    window.addEventListener('DOMContentLoaded', () => renderItems());
+    function setDirection(dir) {
+        const isReceiving = dir === 'receiving';
+        document.getElementById('recipientLabel').innerHTML = (isReceiving ? 'Nama Pengirim' : 'Nama Penerima') + ' <span class="text-danger">*</span>';
+        document.getElementById('recipientAddressLabel').innerText = isReceiving ? 'Alamat Pengirim' : 'Alamat Penerima';
+        document.getElementById('recipientHint').innerText = isReceiving ? 'Nama pengirim / asal barang' : 'Nama penerima / tujuan';
+        document.getElementById('saveLabel').innerText = isReceiving ? 'Simpan Receiving' : 'Simpan Outbound';
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        renderItems();
+        setDirection(document.querySelector('input[name="direction"]:checked').value);
+    });
 </script>
 @endsection
 
@@ -118,7 +130,7 @@
                             <i class="ti tabler-arrow-left me-1"></i> Batal
                         </a>
                         <button class="btn btn-primary shadow-sm btn-sm waves-effect waves-light" onclick="submitOtherCase()">
-                            <i class="ti tabler-device-floppy me-1"></i> Simpan Other Case
+                            <i class="ti tabler-device-floppy me-1"></i> <span id="saveLabel">Simpan Other Case</span>
                         </button>
                     </div>
                 </div>
@@ -130,6 +142,21 @@
                                 <h6 class="fw-bold mb-3 d-flex align-items-center text-primary">
                                     <i class="ti tabler-file-description me-2"></i> Informasi Dokumen
                                 </h6>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold text-dark d-block">Jenis <span class="text-danger">*</span></label>
+                                    <div class="btn-group w-100" role="group">
+                                        <input type="radio" class="btn-check" name="direction" id="dir_outbound" value="outbound"
+                                            {{ $direction === 'outbound' ? 'checked' : '' }} onchange="setDirection(this.value)">
+                                        <label class="btn btn-outline-primary btn-sm" for="dir_outbound">
+                                            <i class="ti tabler-truck-delivery me-1"></i> Outbound (DNM)
+                                        </label>
+                                        <input type="radio" class="btn-check" name="direction" id="dir_receiving" value="receiving"
+                                            {{ $direction === 'receiving' ? 'checked' : '' }} onchange="setDirection(this.value)">
+                                        <label class="btn btn-outline-primary btn-sm" for="dir_receiving">
+                                            <i class="ti tabler-archive me-1"></i> Receiving (RNM)
+                                        </label>
+                                    </div>
+                                </div>
                                 <div class="mb-3">
                                     <label class="form-label small fw-bold text-dark">Case Type <span class="text-danger">*</span></label>
                                     <input type="text" class="form-control border-light-subtle" id="case_type"
@@ -158,11 +185,12 @@
                                     <i class="ti tabler-user me-2"></i> Recipient
                                 </h6>
                                 <div class="mb-3">
-                                    <label class="form-label small fw-bold text-dark">Nama Penerima <span class="text-danger">*</span></label>
+                                    <label class="form-label small fw-bold text-dark" id="recipientLabel">Nama Penerima <span class="text-danger">*</span></label>
                                     <input type="text" class="form-control border-light-subtle" id="recipient_name" placeholder="Nama penerima / tujuan">
+                                    <small class="text-muted" id="recipientHint">Nama penerima / tujuan</small>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label small fw-bold text-dark">Alamat Penerima</label>
+                                    <label class="form-label small fw-bold text-dark" id="recipientAddressLabel">Alamat Penerima</label>
                                     <textarea class="form-control border-light-subtle" id="recipient_address" rows="2" placeholder="Alamat tujuan (opsional)"></textarea>
                                 </div>
                                 <div class="mb-0">

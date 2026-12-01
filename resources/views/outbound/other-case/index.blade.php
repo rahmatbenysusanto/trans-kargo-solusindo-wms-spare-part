@@ -41,18 +41,23 @@
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <div>
                     <h4 class="fw-bold mb-1"><i class="ti tabler-file-description me-2 text-primary"></i>Other Case</h4>
-                    <p class="text-muted mb-0 small">DN untuk barang diluar data asset / tidak masuk inventory</p>
+                    <p class="text-muted mb-0 small">DNM / RNM untuk barang diluar data asset / tidak masuk inventory</p>
                 </div>
-                <a href="{{ route('outbound.other-case.create') }}" class="btn btn-primary d-flex align-items-center shadow-sm px-4">
-                    <i class="ti tabler-plus me-2 fs-5"></i> Buat Other Case
-                </a>
+                <div class="d-flex gap-2">
+                    <a href="{{ route('outbound.other-case.create', ['direction' => 'outbound']) }}" class="btn btn-primary d-flex align-items-center shadow-sm px-4">
+                        <i class="ti tabler-truck-delivery me-2 fs-5"></i> Outbound (DNM)
+                    </a>
+                    <a href="{{ route('outbound.other-case.create', ['direction' => 'receiving']) }}" class="btn btn-label-info d-flex align-items-center shadow-sm px-4">
+                        <i class="ti tabler-archive me-2 fs-5"></i> Receiving (RNM)
+                    </a>
+                </div>
             </div>
 
             <div class="card mb-4">
                 <div class="card-header border-bottom">
                     <form action="{{ url()->current() }}" method="GET">
                         <div class="row g-3 align-items-end">
-                            <div class="col-md-5">
+                            <div class="col-md-4">
                                 <label class="form-label fw-bold small">Global Search</label>
                                 <div class="input-group">
                                     <span class="input-group-text"><i class="ti tabler-search"></i></span>
@@ -61,6 +66,14 @@
                                         placeholder="Cari DN#, Recipient, Part, SN...">
                                     <button class="btn btn-primary" type="submit">Filter</button>
                                 </div>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label fw-bold small">Jenis</label>
+                                <select name="direction" class="form-select" onchange="this.form.submit()">
+                                    <option value="">Semua</option>
+                                    <option value="outbound" {{ request('direction') == 'outbound' ? 'selected' : '' }}>Outbound (DNM)</option>
+                                    <option value="receiving" {{ request('direction') == 'receiving' ? 'selected' : '' }}>Receiving (RNM)</option>
+                                </select>
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label fw-bold small">Case Type</label>
@@ -83,7 +96,7 @@
                                 </div>
                             @endif
                         </div>
-                        @if(request('search') || request('case_type') || request('client_id'))
+                        @if(request('search') || request('case_type') || request('client_id') || request('direction'))
                             <div class="mt-2">
                                 <a href="{{ route('outbound.other-case.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
                             </div>
@@ -116,7 +129,12 @@
                                     <td>
                                         <div class="d-flex flex-column">
                                             <span class="fw-bold text-primary small">{{ $item->dn_number }}</span>
-                                            <span class="badge bg-label-info w-fit mt-1" style="font-size: 0.65rem;">{{ $item->case_type }}</span>
+                                            <div class="d-flex gap-1 mt-1">
+                                                <span class="badge {{ $item->direction === 'receiving' ? 'bg-label-info' : 'bg-label-primary' }}" style="font-size: 0.65rem;">
+                                                    {{ $item->direction === 'receiving' ? 'RNM' : 'DNM' }}
+                                                </span>
+                                                <span class="badge bg-label-secondary" style="font-size: 0.65rem;">{{ $item->case_type }}</span>
+                                            </div>
                                         </div>
                                     </td>
                                     <td>
@@ -140,7 +158,7 @@
                                                 <i class="ti tabler-eye fs-5"></i>
                                             </a>
                                             <a href="{{ route('outbound.other-case.print', $item->id) }}" target="_blank"
-                                                class="btn btn-icon btn-sm btn-label-info" title="Print DN">
+                                                class="btn btn-icon btn-sm btn-label-info" title="{{ $item->direction === 'receiving' ? 'Print RN' : 'Print DN' }}">
                                                 <i class="ti tabler-printer fs-5"></i>
                                             </a>
                                             @if ($item->status !== 'cancel')

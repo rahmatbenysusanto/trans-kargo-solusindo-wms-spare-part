@@ -12,6 +12,7 @@ class OtherCase extends Model
 
     protected $fillable = [
         'dn_number',
+        'direction',
         'case_type',
         'client_id',
         'recipient_name',

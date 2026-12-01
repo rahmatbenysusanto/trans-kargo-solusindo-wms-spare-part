@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Client;
 use App\Models\OtherCase;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +30,7 @@ class OtherCaseController extends Controller
         }
 
         $data = $query
+            ->when($request->direction, fn ($q) => $q->where('direction', $request->direction))
             ->when($request->case_type, fn ($q) => $q->where('case_type', $request->case_type))
             ->when($request->search, function ($q) use ($request) {
                 $q->where(function ($inner) use ($request) {
@@ -52,17 +54,19 @@ class OtherCaseController extends Controller
         return view('outbound.other-case.index', compact('title', 'data', 'clients', 'caseTypes'));
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
         $title = 'Create Other Case';
         $clients = Auth::user()->getAvailableClients();
+        $direction = $request->query('direction') === 'receiving' ? 'receiving' : 'outbound';
 
-        return view('outbound.other-case.create', compact('title', 'clients'));
+        return view('outbound.other-case.create', compact('title', 'clients', 'direction'));
     }
 
     public function store(Request $request): \Illuminate\Http\JsonResponse
     {
         $request->validate([
+            'direction' => 'required|in:outbound,receiving',
             'case_type' => 'required|string|max:100',
             'client_id' => 'nullable|integer|exists:client,id',
             'recipient_name' => 'required|string|max:255',
@@ -89,8 +93,11 @@ class OtherCaseController extends Controller
 
             $items = $request->post('items');
 
+            $direction = $request->post('direction');
+
             $otherCase = OtherCase::create([
-                'dn_number' => self::generateDnNumber(),
+                'dn_number' => self::generateNumber($direction),
+                'direction' => $direction,
                 'case_type' => $request->post('case_type'),
                 'client_id' => $clientId,
                 'recipient_name' => $request->post('recipient_name'),
@@ -130,12 +137,14 @@ class OtherCaseController extends Controller
         return view('outbound.other-case.show', compact('title', 'otherCase'));
     }
 
-    public function print($id): View
+    public function print($id)
     {
         $otherCase = OtherCase::with(['details', 'client'])->findOrFail($id);
-        $title = 'Other Case';
 
-        return view('outbound.other-case.pdf', compact('title', 'otherCase'));
+        $pdf = Pdf::loadView('outbound.other-case.pdf', compact('otherCase'))
+            ->setPaper('a4', 'portrait');
+
+        return $pdf->stream($otherCase->dn_number . '.pdf');
     }
 
     public function cancel(Request $request): \Illuminate\Http\JsonResponse
@@ -161,11 +170,12 @@ class OtherCaseController extends Controller
         }
     }
 
-    public static function generateDnNumber(): string
+    public static function generateNumber(string $direction = 'outbound'): string
     {
         $year = date('Y');
         $monthRoman = OutboundController::getRomanMonth(date('n'));
-        $format = "/DN-OTH/WH/$monthRoman/$year";
+        $code = $direction === 'receiving' ? 'RNM' : 'DNM';
+        $format = "/$code/WH/$monthRoman/$year";
 
         $last = OtherCase::where('dn_number', 'like', "%$format")->orderBy('dn_number', 'desc')->first();
         $lastSerial = 0;
