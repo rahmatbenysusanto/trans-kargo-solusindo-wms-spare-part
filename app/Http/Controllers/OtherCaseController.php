@@ -144,7 +144,7 @@ class OtherCaseController extends Controller
         $pdf = Pdf::loadView('outbound.other-case.pdf', compact('otherCase'))
             ->setPaper('a4', 'portrait');
 
-        return $pdf->stream($otherCase->dn_number . '.pdf');
+        return $pdf->stream(str_replace('/', '-', $otherCase->dn_number) . '.pdf');
     }
 
     public function cancel(Request $request): \Illuminate\Http\JsonResponse

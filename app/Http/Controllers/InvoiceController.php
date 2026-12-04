@@ -105,7 +105,7 @@ class InvoiceController extends Controller
     {
         $invoice = Invoice::with(['inbounds.client', 'outbounds.client'])->findOrFail($id);
         $pdf = Pdf::loadView('invoice.pdf', compact('invoice'));
-        return $pdf->stream('invoice_' . $invoice->invoice_number . '.pdf');
+        return $pdf->stream('invoice_' . str_replace('/', '-', $invoice->invoice_number) . '.pdf');
     }
 
     public function searchReference(Request $request)
